@@ -3,7 +3,7 @@ import { io, type Socket } from 'socket.io-client';
 import type { GameStateView } from './types/game';
 import { LobbyScreen } from './components/LobbyScreen';
 import { GameTable } from './components/GameTable';
-import { DeployModal, RulesModal } from './components/InfoModals';
+import { RulesModal } from './components/InfoModals';
 import { soundFx } from './utils/sound';
 
 const SESSION_TOKEN_KEY = 'bomb_disposal_token';
@@ -20,10 +20,9 @@ export default function App() {
   const [error, setError] = useState<string | null>(null);
   const [soundEnabled, setSoundEnabled] = useState(true);
   const [rulesOpen, setRulesOpen] = useState(false);
-  const [deployOpen, setDeployOpen] = useState(false);
 
   const urlParams = new URLSearchParams(window.location.search);
-  const urlRoom = (urlParams.get('room') || '').trim().toUpperCase();
+  const urlRoom = (urlParams.get('room') || '').replace(/[^0-9]/g, '').slice(0, 3);
   const savedName = sessionStorage.getItem(SESSION_NAME_KEY) || '';
 
   useEffect(() => {
@@ -38,7 +37,7 @@ export default function App() {
     socket.on('connect', () => {
       setConnected(true);
       const savedToken = sessionStorage.getItem(SESSION_TOKEN_KEY);
-      const savedRoom = urlRoom || sessionStorage.getItem(SESSION_ROOM_KEY) || '';
+      const savedRoom = sessionStorage.getItem(SESSION_ROOM_KEY) || urlRoom || '';
       const storedName = sessionStorage.getItem(SESSION_NAME_KEY) || '';
 
       if (savedToken && savedRoom) {
@@ -157,7 +156,7 @@ export default function App() {
 
   const handleJoinRoom = (roomId: string, playerName: string) => {
     const cleanName = playerName.trim();
-    const cleanRoom = roomId.trim().toUpperCase();
+    const cleanRoom = roomId.replace(/[^0-9]/g, '').slice(0, 3);
     if (!cleanName || !cleanRoom) {
       setError('プレイヤー名とルームコードを入力してください。');
       return;
@@ -249,13 +248,6 @@ export default function App() {
             </button>
             <button
               type="button"
-              onClick={() => setDeployOpen(true)}
-              className="hover:text-white hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0"
-            >
-              Render公開手順
-            </button>
-            <button
-              type="button"
               onClick={handleToggleSound}
               className="hover:text-white hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0"
             >
@@ -314,7 +306,6 @@ export default function App() {
       </main>
 
       <RulesModal open={rulesOpen} onClose={() => setRulesOpen(false)} />
-      <DeployModal open={deployOpen} onClose={() => setDeployOpen(false)} />
     </div>
   );
 }
