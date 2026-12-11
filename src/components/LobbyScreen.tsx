@@ -349,18 +349,25 @@ export function LobbyScreen({
                     htmlFor="room-code"
                     className="block text-xs font-medium text-slate-300 mb-1.5"
                   >
-                    ルームコード（4文字）
+                    ルームコード（3桁の数字）
                   </label>
                   <input
                     id="room-code"
                     type="text"
+                    inputMode="numeric"
+                    pattern="[0-9]{3}"
                     required
-                    maxLength={8}
+                    maxLength={3}
                     value={roomCodeInput}
-                    onChange={(e) => setRoomCodeInput(e.target.value.toUpperCase())}
-                    placeholder="例: A7K2"
-                    className="w-full rounded-lg border border-white/12 bg-[#0F1419] px-3.5 py-2.5 font-mono text-base tracking-widest text-white uppercase placeholder:text-slate-500 focus:border-amber-400 focus:outline-none"
+                    onChange={(e) =>
+                      setRoomCodeInput(e.target.value.replace(/[^0-9]/g, '').slice(0, 3))
+                    }
+                    placeholder="例: 482"
+                    className="w-full rounded-lg border border-white/12 bg-[#0F1419] px-3.5 py-2.5 font-mono text-base tracking-widest text-white placeholder:text-slate-500 focus:border-amber-400 focus:outline-none"
                   />
+                  <p className="mt-1.5 text-xs text-slate-400">
+                    途中で接続が切れても、同じルームコードと名前で再入場できます。
+                  </p>
                 </div>
               )}
 
