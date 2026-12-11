@@ -61,17 +61,13 @@ function uid(prefix: string): string {
 }
 
 function generateRoomCode(): string {
-  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-  for (let attempt = 0; attempt < 20; attempt++) {
-    let code = '';
-    for (let i = 0; i < 4; i++) {
-      code += chars[randomInt(chars.length)];
-    }
+  for (let attempt = 0; attempt < 100; attempt++) {
+    const code = String(randomInt(0, 1000)).padStart(3, '0');
     if (!rooms.has(code)) {
       return code;
     }
   }
-  return randomBytes(3).toString('hex').toUpperCase();
+  return String(randomInt(100, 1000));
 }
 
 function shuffleArray<T>(items: T[]): T[] {
@@ -370,7 +366,7 @@ async function bootstrap(): Promise<void> {
         payload: { roomId?: string; playerName?: string; playerToken?: string },
         ack?: (res: { ok: boolean; error?: string; roomId?: string; playerToken?: string }) => void,
       ) => {
-        const roomId = (payload?.roomId || '').trim().toUpperCase();
+        const roomId = (payload?.roomId || '').trim();
         const cleanName = (payload?.playerName || '').trim().slice(0, 16);
         const token = payload?.playerToken;
 
@@ -401,8 +397,34 @@ async function bootstrap(): Promise<void> {
           return;
         }
 
+        // Allow disconnected players to reclaim their seat by matching name (even mid-game!)
+        const offlineSeat = room.players.find(
+          (p) => !p.connected && p.name.toLowerCase() === cleanName.toLowerCase(),
+        );
+        if (offlineSeat) {
+          offlineSeat.socketId = socket.id;
+          offlineSeat.connected = true;
+          if (token) {
+            offlineSeat.token = token;
+          }
+          if (room.phase === 'PLAYING') {
+            addLog(room, {
+              type: 'system',
+              actorName: 'SYSTEM',
+              message: `${offlineSeat.name} がルームに再入場しました。`,
+            });
+          }
+          socket.join(roomId);
+          ack?.({ ok: true, roomId, playerToken: offlineSeat.token });
+          emitRoomState(io, room);
+          return;
+        }
+
         if (room.phase !== 'LOBBY') {
-          ack?.({ ok: false, error: 'このルームは現在ゲーム中のため新規参加できません。' });
+          ack?.({
+            ok: false,
+            error: 'このルームはゲーム中です。途中退室したプレイヤーと同じ名前で再入場できます。',
+          });
           return;
         }
 
@@ -784,6 +806,14 @@ async function bootstrap(): Promise<void> {
       const { room, player } = found;
       player.connected = false;
       player.socketId = null;
+
+      if (room.phase === 'PLAYING') {
+        addLog(room, {
+          type: 'system',
+          actorName: 'SYSTEM',
+          message: `${player.name} の接続が切れました（同じ名前で再入場できます）。`,
+        });
+      }
 
       if (room.hostId === player.id) {
         const nextConnected = room.players.find((p) => p.connected);
