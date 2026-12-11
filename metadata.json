@@ -1,0 +1,6 @@
+{
+  "name": "ボム処理 — リアルタイム爆弾解除人狼",
+  "description": "ポリスとボマーに分かれて爆弾のコードを切る、リアルタイム対戦型オンライン正体隠匿カードゲーム。",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
