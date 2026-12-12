@@ -80,6 +80,10 @@ export default function App() {
           case 'cut_dummy':
             soundFx.playDummyCut();
             break;
+          case 'dummy_streak_reshuffle':
+            soundFx.playSwap();
+            soundFx.playDefuseCut();
+            break;
           case 'cut_defuse':
             soundFx.playDefuseCut();
             break;
@@ -193,6 +197,20 @@ export default function App() {
     });
   };
 
+  const handleUpdateSettings = (patch: {
+    defuseCount?: number;
+    detonateCount?: number;
+    addDetonateAtHalf?: boolean;
+  }) => {
+    socketRef.current?.emit(
+      'room:update_settings',
+      patch,
+      (res: { ok: boolean; error?: string }) => {
+        if (!res.ok && res.error) setError(res.error);
+      },
+    );
+  };
+
   const handleKickPlayer = (targetPlayerId: string) => {
     socketRef.current?.emit('room:kick', { targetPlayerId });
   };
@@ -231,7 +249,7 @@ export default function App() {
     <div className="min-h-screen tactical-surface flex flex-col">
       {/* Three-Zone Top Bar Contract */}
       <header className="border-b border-white/10 bg-[#0F1419]/90 backdrop-blur-sm">
-        <div className="mx-auto flex max-w-[1380px] items-center justify-between gap-8 px-4 py-3.5 sm:px-6">
+        <div className="mx-auto flex max-w-5xl items-center justify-between gap-6 px-3 py-2.5 sm:px-5">
           {/* Zone 1: Single-line Brand Title */}
           <span className="font-display text-lg font-bold tracking-tight text-white whitespace-nowrap shrink-0">
             ボム処理
@@ -289,6 +307,7 @@ export default function App() {
             onCreateRoom={handleCreateRoom}
             onJoinRoom={handleJoinRoom}
             onStartGame={handleStartGame}
+            onUpdateSettings={handleUpdateSettings}
             onKickPlayer={handleKickPlayer}
             onSendChat={handleSendChat}
           />

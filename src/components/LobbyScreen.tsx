@@ -1,7 +1,19 @@
 import { useState, type FormEvent } from 'react';
-import { Check, Copy, LogIn, Play, Plus, Send, UserX, Users } from 'lucide-react';
+import {
+  Check,
+  Copy,
+  Flame,
+  LogIn,
+  Minus,
+  Play,
+  Plus,
+  Send,
+  ShieldCheck,
+  UserX,
+  Users,
+} from 'lucide-react';
 import type { GameStateView } from '../types/game';
-import { BombCard } from './BombCard';
+import { SCENE_ASSETS } from './BombCard';
 
 interface LobbyScreenProps {
   gameState: GameStateView | null;
@@ -12,6 +24,11 @@ interface LobbyScreenProps {
   onCreateRoom: (playerName: string) => void;
   onJoinRoom: (roomId: string, playerName: string) => void;
   onStartGame: () => void;
+  onUpdateSettings: (patch: {
+    defuseCount?: number;
+    detonateCount?: number;
+    addDetonateAtHalf?: boolean;
+  }) => void;
   onKickPlayer: (targetPlayerId: string) => void;
   onSendChat: (text: string) => void;
 }
@@ -25,6 +42,7 @@ export function LobbyScreen({
   onCreateRoom,
   onJoinRoom,
   onStartGame,
+  onUpdateSettings,
   onKickPlayer,
   onSendChat,
 }: LobbyScreenProps) {
@@ -66,26 +84,29 @@ export function LobbyScreen({
   if (gameState && gameState.phase === 'LOBBY') {
     const isHost = gameState.hostId === gameState.myPlayerId;
     const n = gameState.players.length;
-    const defuseCount = Math.max(1, n - 1);
-    const detonateCount = 2;
-    const dummyCount = Math.max(0, 5 * n - 2);
-    const centerCount = Math.max(1, n - 1);
+    const centerCount = 5;
+    const totalBombs = 5 * Math.max(2, n) + centerCount;
+    const defuseCount = gameState.settings.defuseCount;
+    const detonateCount = gameState.settings.detonateCount;
+    const maxDefuse = Math.max(1, totalBombs - detonateCount);
+    const maxDetonate = Math.min(6, Math.max(1, totalBombs - defuseCount));
+    const dummyCount = Math.max(0, 5 * n + centerCount - defuseCount - detonateCount);
 
     return (
-      <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
-        <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 items-start">
-          {/* Left: Room Overview & Roster */}
-          <div className="lg:col-span-7 space-y-6">
-            <div className="rounded-xl border border-white/10 bg-[#161D24] p-6">
-              <div className="flex flex-wrap items-center justify-between gap-4 border-b border-white/10 pb-5">
+      <div className="mx-auto max-w-5xl px-4 py-5 sm:px-6 sm:py-8">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 items-start">
+          {/* Left: Room Overview, Settings & Roster */}
+          <div className="lg:col-span-7 space-y-5">
+            <div className="rounded-xl border border-white/10 bg-[#161D24] p-5 sm:p-6">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-4">
                 <div>
                   <p className="text-xs font-medium text-slate-400">待機ロビー</p>
-                  <div className="mt-1 flex items-baseline gap-3">
-                    <h1 className="font-display text-3xl font-bold tracking-wider text-amber-400 font-mono tabular-nums">
+                  <div className="mt-0.5 flex items-baseline gap-3">
+                    <h1 className="font-mono text-3xl font-bold tracking-wider text-amber-400 tabular-nums">
                       {gameState.roomId}
                     </h1>
                     <span className="text-xs text-slate-400 tabular-nums">
-                      参加中 {n} / 10人
+                      {n} / 10人
                     </span>
                   </div>
                 </div>
@@ -93,45 +114,163 @@ export function LobbyScreen({
                 <button
                   type="button"
                   onClick={handleCopyInvite}
-                  className="inline-flex items-center gap-2 rounded-lg border border-white/15 bg-white/5 px-4 py-2.5 text-sm font-medium text-slate-100 hover:bg-white/10 transition-colors whitespace-nowrap shrink-0"
+                  className="inline-flex items-center gap-2 rounded-lg border border-white/15 bg-white/5 px-3.5 py-2 text-xs sm:text-sm font-medium text-slate-100 hover:bg-white/10 transition-colors whitespace-nowrap shrink-0"
                 >
                   {copied ? (
                     <>
                       <Check className="w-4 h-4 text-emerald-400" />
-                      <span>URLをコピーしました</span>
+                      <span>コピー完了</span>
                     </>
                   ) : (
                     <>
                       <Copy className="w-4 h-4 text-amber-400" />
-                      <span>招待URLをコピー</span>
+                      <span>招待URLコピー</span>
                     </>
                   )}
                 </button>
               </div>
 
-              {/* Bomb Composition Preview for N players */}
-              <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-slate-300 tabular-nums">
-                <span className="font-semibold text-slate-200">現在の爆弾構成（{n}人）</span>
-                <span aria-hidden="true" className="text-slate-600">·</span>
-                <span>手札 各5個</span>
-                <span aria-hidden="true" className="text-slate-600">·</span>
-                <span>中央 {centerCount}個</span>
-                <span aria-hidden="true" className="text-slate-600">·</span>
-                <span className="text-emerald-300 font-medium">解除コード {defuseCount}本</span>
-                <span aria-hidden="true" className="text-slate-600">·</span>
-                <span className="text-red-300 font-medium">起爆コード {detonateCount}本</span>
-                <span aria-hidden="true" className="text-slate-600">·</span>
-                <span className="text-slate-400">ダミー {dummyCount}本</span>
+              {/* Game Settings: Defuse & Detonate Wire Counts */}
+              <div className="mt-4 rounded-lg border border-white/10 bg-[#0F1419]/75 p-4 space-y-3">
+                <div className="flex items-center justify-between">
+                  <h2 className="text-xs font-semibold text-slate-300">
+                    コード本数設定（中央は5個固定）
+                  </h2>
+                  <span className="text-xs text-slate-400 tabular-nums">
+                    ダミー {dummyCount}本
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  {/* Defuse Wire Count */}
+                  <div className="flex items-center justify-between rounded-lg border border-emerald-500/20 bg-emerald-950/20 px-3 py-2">
+                    <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-300">
+                      <ShieldCheck className="w-4 h-4" />
+                      解除コード
+                    </span>
+                    {isHost ? (
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          disabled={defuseCount <= 1}
+                          onClick={() => onUpdateSettings({ defuseCount: defuseCount - 1 })}
+                          className="h-8 w-8 flex items-center justify-center rounded-md border border-white/15 bg-white/5 text-slate-200 hover:bg-white/15 disabled:opacity-35"
+                          aria-label="解除コードを減らす"
+                        >
+                          <Minus className="w-3.5 h-3.5" />
+                        </button>
+                        <span className="w-7 text-center font-mono text-sm font-bold text-white tabular-nums">
+                          {defuseCount}
+                        </span>
+                        <button
+                          type="button"
+                          disabled={defuseCount >= maxDefuse}
+                          onClick={() => onUpdateSettings({ defuseCount: defuseCount + 1 })}
+                          className="h-8 w-8 flex items-center justify-center rounded-md border border-white/15 bg-white/5 text-slate-200 hover:bg-white/15 disabled:opacity-35"
+                          aria-label="解除コードを増やす"
+                        >
+                          <Plus className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    ) : (
+                      <span className="font-mono text-sm font-bold text-emerald-300 tabular-nums">
+                        {defuseCount}本
+                      </span>
+                    )}
+                  </div>
+
+                  {/* Detonate Wire Count */}
+                  <div className="flex items-center justify-between rounded-lg border border-red-500/20 bg-red-950/20 px-3 py-2">
+                    <div>
+                      <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-red-300">
+                        <Flame className="w-4 h-4" />
+                        起爆コード
+                      </span>
+                      <p className="text-[10px] text-slate-400">2回切断でボマー勝利</p>
+                    </div>
+                    {isHost ? (
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          disabled={detonateCount <= 1}
+                          onClick={() => onUpdateSettings({ detonateCount: detonateCount - 1 })}
+                          className="h-8 w-8 flex items-center justify-center rounded-md border border-white/15 bg-white/5 text-slate-200 hover:bg-white/15 disabled:opacity-35"
+                          aria-label="起爆コードを減らす"
+                        >
+                          <Minus className="w-3.5 h-3.5" />
+                        </button>
+                        <span className="w-7 text-center font-mono text-sm font-bold text-white tabular-nums">
+                          {detonateCount}
+                        </span>
+                        <button
+                          type="button"
+                          disabled={detonateCount >= maxDetonate}
+                          onClick={() => onUpdateSettings({ detonateCount: detonateCount + 1 })}
+                          className="h-8 w-8 flex items-center justify-center rounded-md border border-white/15 bg-white/5 text-slate-200 hover:bg-white/15 disabled:opacity-35"
+                          aria-label="起爆コードを増やす"
+                        >
+                          <Plus className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    ) : (
+                      <span className="font-mono text-sm font-bold text-red-300 tabular-nums">
+                        {detonateCount}本
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                {/* Special Rule Toggle: Add 1 detonate wire when >= half of defuse wires are cut */}
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-500/20 bg-amber-950/15 px-3 py-2">
+                  <div className="min-w-0">
+                    <p className="text-xs font-semibold text-amber-300">
+                      特殊ルール：解除半分以上で起爆＋1本
+                    </p>
+                    <p className="text-[11px] text-slate-400">
+                      解除コードが半分以上切られると起爆コードを1本追加
+                    </p>
+                  </div>
+                  {isHost ? (
+                    <div className="flex items-center gap-1 rounded-md bg-[#0F1419] p-0.5 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => onUpdateSettings({ addDetonateAtHalf: false })}
+                        className={`rounded px-3 py-1 text-xs font-semibold transition-colors whitespace-nowrap ${
+                          !gameState.settings.addDetonateAtHalf
+                            ? 'bg-slate-600 text-white'
+                            : 'text-slate-400 hover:text-white'
+                        }`}
+                      >
+                        ナシ
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onUpdateSettings({ addDetonateAtHalf: true })}
+                        className={`rounded px-3 py-1 text-xs font-semibold transition-colors whitespace-nowrap ${
+                          gameState.settings.addDetonateAtHalf
+                            ? 'bg-amber-500 text-slate-950'
+                            : 'text-slate-400 hover:text-white'
+                        }`}
+                      >
+                        アリ
+                      </button>
+                    </div>
+                  ) : (
+                    <span className="text-xs font-bold text-amber-300 whitespace-nowrap">
+                      {gameState.settings.addDetonateAtHalf ? 'アリ' : 'ナシ'}
+                    </span>
+                  )}
+                </div>
               </div>
 
               {/* Player Roster */}
-              <div className="mt-6">
-                <div className="flex items-center justify-between text-xs font-medium text-slate-400 mb-3">
+              <div className="mt-5">
+                <div className="flex items-center justify-between text-xs font-medium text-slate-400 mb-2">
                   <span className="inline-flex items-center gap-1.5">
                     <Users className="w-4 h-4" />
                     参加プレイヤー
                   </span>
-                  <span>推奨 3〜8人（2人から開始可）</span>
+                  <span>2人から開始可</span>
                 </div>
                 <ul className="divide-y divide-white/8 rounded-lg border border-white/10 bg-[#0F1419]/60">
                   {gameState.players.map((p) => {
@@ -139,7 +278,7 @@ export function LobbyScreen({
                     return (
                       <li
                         key={p.id}
-                        className="flex items-center justify-between px-4 py-3 text-sm"
+                        className="flex items-center justify-between px-4 py-2.5 text-sm"
                       >
                         <div className="flex items-center gap-3 min-w-0">
                           <span className="font-semibold text-slate-100 truncate">
@@ -159,7 +298,7 @@ export function LobbyScreen({
                           <button
                             type="button"
                             onClick={() => onKickPlayer(p.id)}
-                            className="inline-flex items-center gap-1 rounded px-2.5 py-1.5 text-xs text-slate-400 hover:bg-red-500/15 hover:text-red-300 transition-colors whitespace-nowrap shrink-0"
+                            className="inline-flex items-center gap-1 rounded px-2.5 py-1 text-xs text-slate-400 hover:bg-red-500/15 hover:text-red-300 transition-colors whitespace-nowrap shrink-0"
                           >
                             <UserX className="w-3.5 h-3.5" />
                             <span>退出させる</span>
@@ -172,32 +311,30 @@ export function LobbyScreen({
               </div>
 
               {error && (
-                <p className="mt-4 text-sm font-medium text-red-400" role="alert">
+                <p className="mt-3 text-sm font-medium text-red-400" role="alert">
                   {error}
                 </p>
               )}
 
-              <div className="mt-6 flex flex-wrap items-center justify-between gap-4 pt-4 border-t border-white/10">
+              <div className="mt-5 flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-white/10">
                 {isHost ? (
                   <>
                     <p className="text-xs text-slate-400">
-                      {n < 2
-                        ? 'あと1人参加するとゲームを開始できます。'
-                        : '全員が揃ったらゲームを開始してください。'}
+                      {n < 2 ? 'あと1人で開始できます' : '準備ができたら開始してください'}
                     </p>
                     <button
                       type="button"
                       disabled={n < 2}
                       onClick={onStartGame}
-                      className="inline-flex items-center gap-2 rounded-lg bg-amber-500 px-6 py-3 text-sm font-bold text-slate-950 hover:bg-amber-400 disabled:opacity-40 disabled:cursor-not-allowed transition-colors whitespace-nowrap shrink-0"
+                      className="inline-flex items-center gap-2 rounded-lg bg-amber-500 px-6 py-2.5 text-sm font-bold text-slate-950 hover:bg-amber-400 disabled:opacity-40 disabled:cursor-not-allowed transition-colors whitespace-nowrap shrink-0"
                     >
                       <Play className="w-4 h-4 fill-current" />
-                      <span>ゲームを開始する</span>
+                      <span>ゲーム開始</span>
                     </button>
                   </>
                 ) : (
                   <p className="text-sm text-slate-300">
-                    ホストがゲームを開始するまでお待ちください...
+                    ホストの開始を待っています...
                   </p>
                 )}
               </div>
@@ -205,14 +342,14 @@ export function LobbyScreen({
           </div>
 
           {/* Right: Lobby Chat */}
-          <div className="lg:col-span-5 rounded-xl border border-white/10 bg-[#161D24] p-5 flex flex-col h-[420px]">
-            <h2 className="text-sm font-semibold text-slate-200 pb-3 border-b border-white/10">
-              ロビーチャット
+          <div className="lg:col-span-5 rounded-xl border border-white/10 bg-[#161D24] p-4 flex flex-col h-[320px] lg:h-[440px]">
+            <h2 className="text-sm font-semibold text-slate-200 pb-2.5 border-b border-white/10">
+              チャット
             </h2>
-            <div className="flex-1 overflow-y-auto py-3 space-y-2.5 text-sm">
+            <div className="flex-1 overflow-y-auto py-3 space-y-2 text-sm">
               {gameState.chatMessages.length === 0 ? (
-                <p className="text-xs text-slate-500 text-center py-8">
-                  招待URLを共有して、友達が集まるまでここで会話できます。
+                <p className="text-xs text-slate-500 text-center py-6">
+                  友達を待っている間に会話できます
                 </p>
               ) : (
                 gameState.chatMessages.map((msg) => (
@@ -225,12 +362,12 @@ export function LobbyScreen({
                 ))
               )}
             </div>
-            <form onSubmit={handleChatSubmit} className="mt-2 flex gap-2 pt-3 border-t border-white/10">
+            <form onSubmit={handleChatSubmit} className="mt-2 flex gap-2 pt-2.5 border-t border-white/10">
               <input
                 type="text"
                 value={chatInput}
                 onChange={(e) => setChatInput(e.target.value)}
-                placeholder="メッセージを入力..."
+                placeholder="メッセージ..."
                 maxLength={140}
                 className="flex-1 rounded-lg border border-white/12 bg-[#0F1419] px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500 focus:border-amber-400 focus:outline-none"
               />
@@ -248,160 +385,128 @@ export function LobbyScreen({
     );
   }
 
-  // Landing / Create / Join Screen
+  // Compact Mobile-First Landing / Create / Join Screen with Atmospheric Key Art
   return (
-    <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6 lg:py-14">
-      <div className="grid grid-cols-1 gap-10 lg:grid-cols-12 items-stretch">
-        {/* Left: Title & Visual Card Showcase */}
-        <div className="lg:col-span-7 flex flex-col justify-between space-y-8">
-          <div>
-            <p className="text-xs font-medium text-amber-400 tracking-wide">
-              オンライン対戦 · 正体隠匿カードゲーム
-            </p>
-            <h1 className="mt-2 font-display text-4xl sm:text-5xl font-bold tracking-tight text-white [text-wrap:balance]">
+    <div className="mx-auto flex min-h-[calc(100dvh-56px)] max-w-md flex-col justify-center px-4 py-4 sm:py-8">
+      <div className="overflow-hidden rounded-xl border border-white/12 bg-[#161D24] shadow-2xl">
+        {/* Atmospheric Title Hero Illustration */}
+        <div className="relative h-36 sm:h-44 w-full overflow-hidden bg-[#0F1419]">
+          <img
+            src={SCENE_ASSETS.titleHero}
+            alt="爆弾処理のブリーフィングデスク"
+            referrerPolicy="no-referrer"
+            className="h-full w-full object-cover"
+          />
+          <div className="absolute inset-0 bg-gradient-to-t from-[#161D24] via-black/45 to-black/25" />
+          <div className="absolute inset-x-0 bottom-0 px-5 pb-3.5 text-center">
+            <h1 className="font-display text-3xl sm:text-4xl font-bold tracking-tight text-white drop-shadow">
               ボム処理
             </h1>
-            <p className="mt-4 max-w-xl text-base leading-relaxed text-slate-300">
-              参加者のうち1人が「ボマー」、残りが「ポリス」となって爆弾のコードを切る心理戦。手持ちの爆弾を確認しながら推理し、中央との交換やコード切断で勝利を掴め。
+            <p className="mt-0.5 text-xs text-slate-300 drop-shadow">
+              ボマー1人 vs ポリスの爆弾解除心理戦
             </p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-4 pt-2">
-            <BombCard wireType="defuse" faceUp size="md" />
-            <BombCard wireType="detonate" faceUp size="md" />
-            <BombCard wireType="dummy" faceUp size="md" />
-            <BombCard faceUp={false} size="md" actionHint="手札 / 中央" />
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-5 border-t border-white/10 pt-6 text-sm">
-            <div>
-              <p className="font-semibold text-emerald-300">ポリスの勝利</p>
-              <p className="mt-1 text-xs text-slate-400 leading-relaxed">
-                解除コード（人数 - 1本）をすべて切断する。
-              </p>
-            </div>
-            <div>
-              <p className="font-semibold text-red-300">ボマーの勝利</p>
-              <p className="mt-1 text-xs text-slate-400 leading-relaxed">
-                起爆コード（2本）を2回切断させる。
-              </p>
-            </div>
-            <div>
-              <p className="font-semibold text-amber-300">中央交換ルール</p>
-              <p className="mt-1 text-xs text-slate-400 leading-relaxed">
-                手番で自分の爆弾1つと中央の伏せ爆弾を交換可能。
-              </p>
-            </div>
           </div>
         </div>
 
-        {/* Right: Create or Join Room Card */}
-        <div className="lg:col-span-5 flex flex-col justify-center">
-          <div className="rounded-xl border border-white/12 bg-[#161D24] p-6 sm:p-7 shadow-xl">
-            <div className="grid grid-cols-2 gap-1 rounded-lg bg-[#0F1419] p-1">
-              <button
-                type="button"
-                onClick={() => setTab('create')}
-                className={`rounded-md py-2.5 text-sm font-semibold transition-colors whitespace-nowrap ${
-                  tab === 'create'
-                    ? 'bg-amber-500 text-slate-950'
-                    : 'text-slate-400 hover:text-white'
-                }`}
-              >
-                ルームを作る
-              </button>
-              <button
-                type="button"
-                onClick={() => setTab('join')}
-                className={`rounded-md py-2.5 text-sm font-semibold transition-colors whitespace-nowrap ${
-                  tab === 'join'
-                    ? 'bg-amber-500 text-slate-950'
-                    : 'text-slate-400 hover:text-white'
-                }`}
-              >
-                ルームに参加
-              </button>
-            </div>
+        <div className="p-5 sm:p-6">
+        <div className="grid grid-cols-2 gap-1 rounded-lg bg-[#0F1419] p-1">
+          <button
+            type="button"
+            onClick={() => setTab('create')}
+            className={`rounded-md py-2.5 text-sm font-semibold transition-colors whitespace-nowrap ${
+              tab === 'create'
+                ? 'bg-amber-500 text-slate-950'
+                : 'text-slate-400 hover:text-white'
+            }`}
+          >
+            ルーム作成
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab('join')}
+            className={`rounded-md py-2.5 text-sm font-semibold transition-colors whitespace-nowrap ${
+              tab === 'join'
+                ? 'bg-amber-500 text-slate-950'
+                : 'text-slate-400 hover:text-white'
+            }`}
+          >
+            ルーム参加
+          </button>
+        </div>
 
-            <form onSubmit={handleSubmit} className="mt-6 space-y-5">
-              <div>
-                <label
-                  htmlFor="player-name"
-                  className="block text-xs font-medium text-slate-300 mb-1.5"
-                >
-                  プレイヤー名（最大16文字）
-                </label>
-                <input
-                  id="player-name"
-                  type="text"
-                  required
-                  maxLength={16}
-                  value={playerName}
-                  onChange={(e) => setPlayerName(e.target.value)}
-                  placeholder="例: タロウ"
-                  className="w-full rounded-lg border border-white/12 bg-[#0F1419] px-3.5 py-2.5 text-sm text-white placeholder:text-slate-500 focus:border-amber-400 focus:outline-none"
-                />
-              </div>
-
-              {tab === 'join' && (
-                <div>
-                  <label
-                    htmlFor="room-code"
-                    className="block text-xs font-medium text-slate-300 mb-1.5"
-                  >
-                    ルームコード（3桁の数字）
-                  </label>
-                  <input
-                    id="room-code"
-                    type="text"
-                    inputMode="numeric"
-                    pattern="[0-9]{3}"
-                    required
-                    maxLength={3}
-                    value={roomCodeInput}
-                    onChange={(e) =>
-                      setRoomCodeInput(e.target.value.replace(/[^0-9]/g, '').slice(0, 3))
-                    }
-                    placeholder="例: 482"
-                    className="w-full rounded-lg border border-white/12 bg-[#0F1419] px-3.5 py-2.5 font-mono text-base tracking-widest text-white placeholder:text-slate-500 focus:border-amber-400 focus:outline-none"
-                  />
-                  <p className="mt-1.5 text-xs text-slate-400">
-                    途中で接続が切れても、同じルームコードと名前で再入場できます。
-                  </p>
-                </div>
-              )}
-
-              {error && (
-                <p className="text-sm font-medium text-red-400" role="alert">
-                  {error}
-                </p>
-              )}
-
-              {!connected && (
-                <p className="text-xs text-amber-300">
-                  サーバーに接続しています...
-                </p>
-              )}
-
-              <button
-                type="submit"
-                disabled={!connected}
-                className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-amber-500 px-5 py-3 text-sm font-bold text-slate-950 hover:bg-amber-400 disabled:opacity-45 transition-colors whitespace-nowrap"
-              >
-                {tab === 'create' ? (
-                  <>
-                    <Plus className="w-4 h-4" />
-                    <span>ルームを作成する</span>
-                  </>
-                ) : (
-                  <>
-                    <LogIn className="w-4 h-4" />
-                    <span>ルームに参加する</span>
-                  </>
-                )}
-              </button>
-            </form>
+        <form onSubmit={handleSubmit} className="mt-5 space-y-4">
+          <div>
+            <label
+              htmlFor="player-name"
+              className="block text-xs font-medium text-slate-300 mb-1.5"
+            >
+              プレイヤー名
+            </label>
+            <input
+              id="player-name"
+              type="text"
+              required
+              maxLength={16}
+              value={playerName}
+              onChange={(e) => setPlayerName(e.target.value)}
+              placeholder="例: タロウ"
+              className="w-full rounded-lg border border-white/12 bg-[#0F1419] px-3.5 py-3 text-base text-white placeholder:text-slate-500 focus:border-amber-400 focus:outline-none"
+            />
           </div>
+
+          {tab === 'join' && (
+            <div>
+              <label
+                htmlFor="room-code"
+                className="block text-xs font-medium text-slate-300 mb-1.5"
+              >
+                ルームコード（数字3桁）
+              </label>
+              <input
+                id="room-code"
+                type="text"
+                inputMode="numeric"
+                pattern="[0-9]{3}"
+                required
+                maxLength={3}
+                value={roomCodeInput}
+                onChange={(e) =>
+                  setRoomCodeInput(e.target.value.replace(/[^0-9]/g, '').slice(0, 3))
+                }
+                placeholder="例: 482"
+                className="w-full rounded-lg border border-white/12 bg-[#0F1419] px-3.5 py-3 font-mono text-lg tracking-widest text-white placeholder:text-slate-500 focus:border-amber-400 focus:outline-none"
+              />
+            </div>
+          )}
+
+          {error && (
+            <p className="text-sm font-medium text-red-400" role="alert">
+              {error}
+            </p>
+          )}
+
+          {!connected && (
+            <p className="text-xs text-amber-300">サーバーに接続中...</p>
+          )}
+
+          <button
+            type="submit"
+            disabled={!connected}
+            className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-amber-500 px-5 py-3.5 text-sm font-bold text-slate-950 hover:bg-amber-400 disabled:opacity-45 transition-colors whitespace-nowrap"
+          >
+            {tab === 'create' ? (
+              <>
+                <Plus className="w-4 h-4" />
+                <span>ルームを作成</span>
+              </>
+            ) : (
+              <>
+                <LogIn className="w-4 h-4" />
+                <span>参加 / 再入場</span>
+              </>
+            )}
+          </button>
+        </form>
         </div>
       </div>
     </div>

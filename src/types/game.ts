@@ -18,6 +18,12 @@ export interface PlayerView {
   role?: Role;
 }
 
+export interface RoomSettings {
+  defuseCount: number;
+  detonateCount: number;
+  addDetonateAtHalf: boolean;
+}
+
 export interface LogEntry {
   id: string;
   timestamp: number;
@@ -33,6 +39,7 @@ export interface LastEvent {
   kind:
     | 'game_start'
     | 'cut_dummy'
+    | 'dummy_streak_reshuffle'
     | 'cut_defuse'
     | 'cut_detonate'
     | 'swap_center'
@@ -41,6 +48,7 @@ export interface LastEvent {
   actorName: string;
   targetName?: string;
   wireType?: WireType;
+  extraDetonateTriggered?: boolean;
   summary: string;
 }
 
@@ -65,7 +73,11 @@ export interface GameStateView {
   centerHiddenCount: number;
   centerHiddenIds: string[];
   cutDummyCount: number;
+  consecutiveDummyCuts: number;
+  settings: RoomSettings;
+  extraDetonateAdded: boolean;
   totalDefuseRequired: number;
+  totalDetonateRequired: number;
   defuseCutCount: number;
   detonateCutCount: number;
   roundNumber: number;

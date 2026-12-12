@@ -35,29 +35,30 @@ export function RulesModal({ open, onClose }: ModalProps) {
             <h3 className="font-semibold text-amber-300 mb-1.5">1. 陣営と勝利条件</h3>
             <ul className="list-disc pl-5 space-y-1">
               <li>参加者のうち <strong>1人がボマー</strong>、それ以外全員が <strong>ポリス</strong> になります。</li>
-              <li><strong>ポリスの勝利条件</strong>：解除コード（参加人数 - 1 本）をすべて切る。</li>
-              <li><strong>ボマーの勝利条件</strong>：起爆コード（2本）を2回切る。</li>
+              <li><strong>ポリスの勝利条件</strong>：設定された解除コード（初期値：参加人数本）をすべて切る。</li>
+              <li><strong>ボマーの勝利条件</strong>：起爆コードを <strong>2回</strong> 切る。</li>
             </ul>
           </section>
 
           <section>
-            <h3 className="font-semibold text-amber-300 mb-1.5">2. 爆弾の配分</h3>
+            <h3 className="font-semibold text-amber-300 mb-1.5">2. 爆弾の配分と特殊ルール</h3>
             <ul className="list-disc pl-5 space-y-1">
-              <li>各プレイヤーに <strong>5個</strong>、テーブル中央に <strong>（参加人数 - 1）個</strong> の爆弾を配置します。</li>
-              <li>全体の内訳：解除コード（人数 - 1 本）、起爆コード（2本）、ダミーコード（それ以外）。</li>
+              <li>各プレイヤーに <strong>5個</strong>、テーブル中央に <strong>5個（固定）</strong> の爆弾を配置します。</li>
+              <li>解除コード・起爆コードの本数はロビーでホストが変更できます。</li>
+              <li><strong>特殊ルール（アリ/ナシ選択可）</strong>：解除コードが半分以上切られたとき、未公開の爆弾に起爆コードが1本追加されます（1試合に1回のみ）。</li>
               <li>自分の手持ちの爆弾の中身は、いつでも自分だけで確認できます。</li>
             </ul>
           </section>
 
           <section>
             <h3 className="font-semibold text-amber-300 mb-1.5">3. 手番でできること</h3>
-            <p className="mb-2">順番はランダムでスタートし、自分の手番では次のどちらか1つを行います。</p>
+            <p className="mb-2">順番はランダムでスタートし、自分の手番では次のどちらかを行います。</p>
             <ul className="list-disc pl-5 space-y-1.5">
               <li>
                 <strong>他プレイヤーの爆弾を1つ切る</strong>：他のプレイヤーを1人選び、持っている爆弾から1つ選んでコードを切ります。
               </li>
               <li>
-                <strong>中央の爆弾と交換する</strong>：自分の手持ちの爆弾1つと、中央の伏せられた爆弾1つを入れ替えて手番を終えます。
+                <strong>中央の爆弾と交換する</strong>：自分の手持ちの爆弾が<strong>すべてダミーコードの時のみ</strong>、自分の爆弾1つと中央の伏せ爆弾1つを入れ替えて手番を終えられます。
               </li>
             </ul>
           </section>
@@ -66,13 +67,13 @@ export function RulesModal({ open, onClose }: ModalProps) {
             <h3 className="font-semibold text-amber-300 mb-1.5">4. 切ったコードの効果</h3>
             <ul className="list-disc pl-5 space-y-1.5">
               <li>
-                <strong>ダミーコード</strong>：そのまま切断され、次のプレイヤーの手番になります。
+                <strong>ダミーコード</strong>：そのまま切断され、次のプレイヤーへ。<strong>連続で人数分（一周）ダミーコードが切られると</strong>、解除コード切断時と同じく未公開の爆弾が再シャッフルされます。
               </li>
               <li>
-                <strong>解除コード</strong>：中央の爆弾と1つ入れ替えた後、公開済みの解除/起爆コード以外の未公開爆弾をすべてシャッフルし、全員が同じ数になるよう配り直します（余りは中央へ）。その後、次のプレイヤーへ。
+                <strong>解除コード</strong>：公開後、未公開の爆弾をすべてシャッフルし、<strong>中央の爆弾が5個以上残るように</strong>全員へ均等に配り直します。
               </li>
               <li>
-                <strong>起爆コード</strong>：1本目の場合は中央に公開して同様に未公開爆弾をすべてシャッフルして配り直し、次のプレイヤーへ。2本目が切られた瞬間にボマーの勝利となります。
+                <strong>起爆コード</strong>：1本目の場合は公開して同様に再シャッフルして配り直します。2本目が切られた瞬間にボマーの勝利となります。
               </li>
             </ul>
           </section>

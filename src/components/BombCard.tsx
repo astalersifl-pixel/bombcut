@@ -11,6 +11,11 @@ export const CARD_ASSETS = {
   bomber: '/src/assets/images/role_bomber_1796998550703.jpg',
 } as const;
 
+export const SCENE_ASSETS = {
+  titleHero: '/src/assets/images/title_bomb_hero_1797085037972.jpg',
+  tableBg: '/src/assets/images/table_arena_bg_1797085039385.jpg',
+} as const;
+
 interface BombCardProps {
   wireType?: WireType;
   faceUp: boolean;

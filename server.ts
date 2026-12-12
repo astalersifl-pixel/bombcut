@@ -13,6 +13,7 @@ import type {
   LogEntry,
   PlayerView,
   Role,
+  RoomSettings,
   WireType,
 } from './src/types/game.ts';
 
@@ -41,6 +42,13 @@ interface RoomState {
   centerRevealed: InternalCard[];
   centerHidden: InternalCard[];
   cutDummyCount: number;
+  consecutiveDummyCuts: number;
+  settings: RoomSettings;
+  customDefuse: boolean;
+  activeDefuseRequired: number;
+  activeDetonateRequired: number;
+  activeAddDetonateAtHalf: boolean;
+  extraDetonateAdded: boolean;
   roundNumber: number;
   winner: Role | null;
   winReason: string | null;
@@ -49,6 +57,39 @@ interface RoomState {
   logs: LogEntry[];
   chatMessages: ChatMessage[];
   updatedAt: number;
+}
+
+const FIXED_CENTER_BOMBS = 5;
+const MIN_CENTER_ON_RESHUFFLE = 5;
+const BOMBER_WIN_DETONATE_CUTS = 2;
+
+function clampSettings(n: number, settings: RoomSettings): RoomSettings {
+  const playerCount = Math.max(2, n);
+  const totalBombs = 5 * playerCount + FIXED_CENTER_BOMBS;
+  const detonateCount = Math.max(
+    1,
+    Math.min(Math.floor(settings.detonateCount) || 2, Math.min(6, totalBombs - 1)),
+  );
+  const maxDefuse = Math.max(1, totalBombs - detonateCount);
+  const defuseCount = Math.max(
+    1,
+    Math.min(Math.floor(settings.defuseCount) || playerCount, maxDefuse),
+  );
+  return {
+    defuseCount,
+    detonateCount,
+    addDetonateAtHalf: Boolean(settings.addDetonateAtHalf),
+  };
+}
+
+function syncDefaultSettings(room: RoomState): void {
+  const n = Math.max(2, room.players.length);
+  const nextDefuse = room.customDefuse ? room.settings.defuseCount : n;
+  room.settings = clampSettings(n, {
+    defuseCount: nextDefuse,
+    detonateCount: room.settings.detonateCount,
+    addDetonateAtHalf: room.settings.addDetonateAtHalf,
+  });
 }
 
 const __filename = fileURLToPath(import.meta.url);
@@ -110,6 +151,13 @@ function startNewMatch(room: RoomState): void {
   const n = room.players.length;
   room.players = shuffleArray(room.players);
 
+  const clamped = clampSettings(n, room.settings);
+  room.settings = clamped;
+  room.activeDefuseRequired = clamped.defuseCount;
+  room.activeDetonateRequired = BOMBER_WIN_DETONATE_CUTS;
+  room.activeAddDetonateAtHalf = clamped.addDetonateAtHalf;
+  room.extraDetonateAdded = false;
+
   const bomberIndex = randomInt(n);
   room.players.forEach((p, idx) => {
     p.role = idx === bomberIndex ? 'bomber' : 'police';
@@ -117,9 +165,10 @@ function startNewMatch(room: RoomState): void {
   });
 
   const deck: InternalCard[] = [];
-  const defuseTotal = n - 1;
-  const detonateTotal = 2;
-  const dummyTotal = 5 * n - 2;
+  const totalBombs = 5 * n + FIXED_CENTER_BOMBS;
+  const defuseTotal = clamped.defuseCount;
+  const detonateTotal = clamped.detonateCount;
+  const dummyTotal = Math.max(0, totalBombs - defuseTotal - detonateTotal);
 
   for (let i = 0; i < defuseTotal; i++) {
     deck.push({ id: uid('card'), type: 'defuse', revealed: false });
@@ -141,6 +190,7 @@ function startNewMatch(room: RoomState): void {
   room.centerHidden = shuffled.slice(cursor);
   room.centerRevealed = [];
   room.cutDummyCount = 0;
+  room.consecutiveDummyCuts = 0;
   room.turnIndex = 0;
   room.roundNumber = 1;
   room.phase = 'PLAYING';
@@ -153,7 +203,7 @@ function startNewMatch(room: RoomState): void {
   addLog(room, {
     type: 'system',
     actorName: 'SYSTEM',
-    message: `ゲーム開始（${n}人・解除${defuseTotal}本 / 起爆2本）。最初の手番は ${firstPlayer.name} です。`,
+    message: `ゲーム開始（${n}人・中央${room.centerHidden.length}個・解除${defuseTotal}本 / 起爆${detonateTotal}本・特殊ルール${clamped.addDetonateAtHalf ? 'アリ' : 'ナシ'}）。最初の手番は ${firstPlayer.name} です。`,
   });
   setLastEvent(room, {
     kind: 'game_start',
@@ -174,7 +224,8 @@ function reshuffleAndRedeal(room: RoomState): void {
   room.centerHidden = [];
 
   const shuffled = shuffleArray(pool);
-  const perPlayer = Math.floor(shuffled.length / n);
+  const availableForPlayers = Math.max(0, shuffled.length - MIN_CENTER_ON_RESHUFFLE);
+  const perPlayer = Math.floor(availableForPlayers / n);
 
   let cursor = 0;
   for (const p of room.players) {
@@ -187,7 +238,7 @@ function reshuffleAndRedeal(room: RoomState): void {
   addLog(room, {
     type: 'reshuffle',
     actorName: 'SYSTEM',
-    message: `未公開の爆弾 ${shuffled.length}個をシャッフルし、全員に ${perPlayer}個ずつ再配布（中央に余り ${room.centerHidden.length}個）。`,
+    message: `未公開の爆弾 ${shuffled.length}個をシャッフルし、全員に ${perPlayer}個ずつ再配布（中央に ${room.centerHidden.length}個）。`,
   });
 }
 
@@ -239,7 +290,12 @@ function buildViewForPlayer(room: RoomState, viewer: InternalPlayer): GameStateV
     centerHiddenCount: room.centerHidden.length,
     centerHiddenIds: room.centerHidden.map((c) => c.id),
     cutDummyCount: room.cutDummyCount,
-    totalDefuseRequired: Math.max(1, n - 1),
+    consecutiveDummyCuts: room.consecutiveDummyCuts,
+    settings: room.settings,
+    extraDetonateAdded: room.extraDetonateAdded,
+    totalDefuseRequired:
+      room.phase === 'LOBBY' ? room.settings.defuseCount : room.activeDefuseRequired,
+    totalDetonateRequired: BOMBER_WIN_DETONATE_CUTS,
     defuseCutCount,
     detonateCutCount,
     roundNumber: room.roundNumber,
@@ -343,6 +399,13 @@ async function bootstrap(): Promise<void> {
           centerRevealed: [],
           centerHidden: [],
           cutDummyCount: 0,
+          consecutiveDummyCuts: 0,
+          settings: { defuseCount: 2, detonateCount: 2, addDetonateAtHalf: false },
+          customDefuse: false,
+          activeDefuseRequired: 2,
+          activeDetonateRequired: BOMBER_WIN_DETONATE_CUTS,
+          activeAddDetonateAtHalf: false,
+          extraDetonateAdded: false,
           roundNumber: 0,
           winner: null,
           winReason: null,
@@ -452,8 +515,50 @@ async function bootstrap(): Promise<void> {
         };
 
         room.players.push(newPlayer);
+        syncDefaultSettings(room);
         socket.join(roomId);
         ack?.({ ok: true, roomId, playerToken: newPlayer.token });
+        emitRoomState(io, room);
+      },
+    );
+
+    socket.on(
+      'room:update_settings',
+      (
+        payload: { defuseCount?: number; detonateCount?: number; addDetonateAtHalf?: boolean },
+        ack?: (res: { ok: boolean; error?: string }) => void,
+      ) => {
+        const found = findPlayerBySocket(socket.id);
+        if (!found) {
+          ack?.({ ok: false, error: 'ルームが見つかりません。' });
+          return;
+        }
+        const { room, player } = found;
+        if (room.hostId !== player.id || room.phase !== 'LOBBY') {
+          ack?.({ ok: false, error: 'ホストのみロビーで設定を変更できます。' });
+          return;
+        }
+        const nextDefuse =
+          typeof payload?.defuseCount === 'number'
+            ? payload.defuseCount
+            : room.settings.defuseCount;
+        const nextDetonate =
+          typeof payload?.detonateCount === 'number'
+            ? payload.detonateCount
+            : room.settings.detonateCount;
+        const nextAddHalf =
+          typeof payload?.addDetonateAtHalf === 'boolean'
+            ? payload.addDetonateAtHalf
+            : room.settings.addDetonateAtHalf;
+        if (typeof payload?.defuseCount === 'number') {
+          room.customDefuse = true;
+        }
+        room.settings = clampSettings(room.players.length, {
+          defuseCount: nextDefuse,
+          detonateCount: nextDetonate,
+          addDetonateAtHalf: nextAddHalf,
+        });
+        ack?.({ ok: true });
         emitRoomState(io, room);
       },
     );
@@ -470,6 +575,7 @@ async function bootstrap(): Promise<void> {
           rooms.delete(room.id);
           return;
         }
+        syncDefaultSettings(room);
         if (room.hostId === player.id) {
           const nextHost = room.players.find((p) => p.connected) || room.players[0];
           room.hostId = nextHost.id;
@@ -495,6 +601,7 @@ async function bootstrap(): Promise<void> {
         io.to(target.socketId).emit('room:kicked');
       }
       room.players = room.players.filter((p) => p.id !== targetId);
+      syncDefaultSettings(room);
       emitRoomState(io, room);
     });
 
@@ -537,6 +644,9 @@ async function bootstrap(): Promise<void> {
         room.centerRevealed = [];
         room.centerHidden = [];
         room.cutDummyCount = 0;
+        room.consecutiveDummyCuts = 0;
+        room.extraDetonateAdded = false;
+        syncDefaultSettings(room);
         room.players.forEach((p) => {
           p.hand = [];
         });
@@ -612,30 +722,54 @@ async function bootstrap(): Promise<void> {
         }
 
         const n = room.players.length;
+        const defuseRequired = Math.max(1, room.activeDefuseRequired);
+        const detonateRequired = Math.max(1, room.activeDetonateRequired);
 
         if (cutCard.type === 'dummy') {
           room.cutDummyCount += 1;
-          room.turnIndex = (room.turnIndex + 1) % n;
-          const nextName = room.players[room.turnIndex]?.name || '';
-          addLog(room, {
-            type: 'cut_dummy',
-            actorName: player.name,
-            targetName,
-            wireType: 'dummy',
-            message: `${player.name} が ${targetName} の「ダミーコード」を切断。次は ${nextName} の手番です。`,
-          });
-          setLastEvent(room, {
-            kind: 'cut_dummy',
-            actorName: player.name,
-            targetName,
-            wireType: 'dummy',
-            summary: `${player.name} が ${targetName} のコードを切断 → ダミーコード！`,
-          });
+          room.consecutiveDummyCuts += 1;
+
+          if (room.consecutiveDummyCuts >= n) {
+            room.consecutiveDummyCuts = 0;
+            addLog(room, {
+              type: 'cut_dummy',
+              actorName: player.name,
+              targetName,
+              wireType: 'dummy',
+              message: `${player.name} が ${targetName} の「ダミーコード」を切断（連続${n}回で一周！再シャッフル発生）。`,
+            });
+            reshuffleAndRedeal(room);
+            room.turnIndex = (room.turnIndex + 1) % n;
+            setLastEvent(room, {
+              kind: 'dummy_streak_reshuffle',
+              actorName: player.name,
+              targetName,
+              wireType: 'dummy',
+              summary: `ダミー連続${n}回（一周）！未公開の爆弾を再シャッフル！`,
+            });
+          } else {
+            room.turnIndex = (room.turnIndex + 1) % n;
+            const nextName = room.players[room.turnIndex]?.name || '';
+            addLog(room, {
+              type: 'cut_dummy',
+              actorName: player.name,
+              targetName,
+              wireType: 'dummy',
+              message: `${player.name} が ${targetName} の「ダミーコード」を切断（連続 ${room.consecutiveDummyCuts}/${n}）。次は ${nextName} の手番です。`,
+            });
+            setLastEvent(room, {
+              kind: 'cut_dummy',
+              actorName: player.name,
+              targetName,
+              wireType: 'dummy',
+              summary: `${player.name} が ${targetName} のコードを切断 → ダミーコード（連続 ${room.consecutiveDummyCuts}/${n}）`,
+            });
+          }
         } else if (cutCard.type === 'defuse') {
+          room.consecutiveDummyCuts = 0;
           cutCard.revealed = true;
           room.centerRevealed.push(cutCard);
           const defuseCount = room.centerRevealed.filter((c) => c.type === 'defuse').length;
-          const defuseRequired = Math.max(1, n - 1);
 
           if (defuseCount >= defuseRequired) {
             room.phase = 'GAME_OVER';
@@ -663,7 +797,23 @@ async function bootstrap(): Promise<void> {
               wireType: 'defuse',
               message: `${player.name} が ${targetName} の「解除コード」を切断（${defuseCount}/${defuseRequired}本目）。`,
             });
-            // Swap with a hidden center bomb (placed into pool) & reshuffle all non-revealed bombs equally
+
+            let extraDetonateTriggered = false;
+            if (
+              room.activeAddDetonateAtHalf &&
+              !room.extraDetonateAdded &&
+              defuseCount * 2 >= defuseRequired
+            ) {
+              room.extraDetonateAdded = true;
+              extraDetonateTriggered = true;
+              room.centerHidden.push({ id: uid('card'), type: 'detonate', revealed: false });
+              addLog(room, {
+                type: 'system',
+                actorName: 'SYSTEM',
+                message: '特殊ルール発動！解除コードが半分以上切られたため、起爆コードが1本追加されました！',
+              });
+            }
+
             reshuffleAndRedeal(room);
             room.turnIndex = (room.turnIndex + 1) % n;
             setLastEvent(room, {
@@ -671,31 +821,35 @@ async function bootstrap(): Promise<void> {
               actorName: player.name,
               targetName,
               wireType: 'defuse',
-              summary: `${player.name} が「解除コード」を切断（${defuseCount}/${defuseRequired}）！全爆弾を再シャッフル！`,
+              extraDetonateTriggered,
+              summary: extraDetonateTriggered
+                ? `${player.name} が「解除コード」を切断（${defuseCount}/${defuseRequired}）！起爆コードが1本追加＆再シャッフル！`
+                : `${player.name} が「解除コード」を切断（${defuseCount}/${defuseRequired}）！全爆弾を再シャッフル！`,
             });
           }
         } else if (cutCard.type === 'detonate') {
+          room.consecutiveDummyCuts = 0;
           cutCard.revealed = true;
           room.centerRevealed.push(cutCard);
           const detonateCount = room.centerRevealed.filter((c) => c.type === 'detonate').length;
 
-          if (detonateCount >= 2) {
+          if (detonateCount >= detonateRequired) {
             room.phase = 'GAME_OVER';
             room.winner = 'bomber';
-            room.winReason = '起爆コードが2回切断され、爆弾が爆発しました！ボマーの勝利です。';
+            room.winReason = `起爆コードが${detonateRequired}回切断され、爆弾が爆発しました！ボマーの勝利です。`;
             addLog(room, {
               type: 'cut_detonate',
               actorName: player.name,
               targetName,
               wireType: 'detonate',
-              message: `${player.name} が2本目の「起爆コード」を切断！ボマーの勝利！`,
+              message: `${player.name} が${detonateCount}本目の「起爆コード」を切断！ボマーの勝利！`,
             });
             setLastEvent(room, {
               kind: 'bomber_win',
               actorName: player.name,
               targetName,
               wireType: 'detonate',
-              summary: `2本目の起爆コードが切断された！ボマー勝利！`,
+              summary: `${detonateCount}本目の起爆コードが切断された！ボマー勝利！`,
             });
           } else {
             addLog(room, {
@@ -703,7 +857,7 @@ async function bootstrap(): Promise<void> {
               actorName: player.name,
               targetName,
               wireType: 'detonate',
-              message: `${player.name} が ${targetName} の「起爆コード」を切断（1/2本目・警告！）。`,
+              message: `${player.name} が ${targetName} の「起爆コード」を切断（${detonateCount}/${detonateRequired}本目・警告！）。`,
             });
             reshuffleAndRedeal(room);
             room.turnIndex = (room.turnIndex + 1) % n;
@@ -712,7 +866,7 @@ async function bootstrap(): Promise<void> {
               actorName: player.name,
               targetName,
               wireType: 'detonate',
-              summary: `${player.name} が「起爆コード」を切断（1/2本目）！全爆弾を再シャッフル！`,
+              summary: `${player.name} が「起爆コード」を切断（${detonateCount}/${detonateRequired}本目）！全爆弾を再シャッフル！`,
             });
           }
         }
@@ -744,6 +898,16 @@ async function bootstrap(): Promise<void> {
           return;
         }
 
+        // Only allow swap when ALL cards in player's hand are dummy wires
+        const allDummy = player.hand.length > 0 && player.hand.every((c) => c.type === 'dummy');
+        if (!allDummy) {
+          ack?.({
+            ok: false,
+            error: '手持ちの爆弾がすべてダミーコードの時のみ中央と交換できます。',
+          });
+          return;
+        }
+
         const handIdx = player.hand.findIndex((c) => c.id === payload?.handCardId);
         if (handIdx === -1) {
           ack?.({ ok: false, error: '交換する自分の爆弾を選んでください。' });
@@ -760,6 +924,7 @@ async function bootstrap(): Promise<void> {
         player.hand[handIdx] = centerCard;
         room.centerHidden[centerIdx] = handCard;
 
+        room.consecutiveDummyCuts = 0;
         const n = room.players.length;
         room.turnIndex = (room.turnIndex + 1) % n;
         const nextName = room.players[room.turnIndex]?.name || '';
