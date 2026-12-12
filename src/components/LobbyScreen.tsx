@@ -385,10 +385,19 @@ export function LobbyScreen({
     );
   }
 
-  // Compact Mobile-First Landing / Create / Join Screen with Atmospheric Key Art
+  // Compact Mobile-First Landing / Create / Join Screen with Full-Bleed Atmospheric Background
   return (
-    <div className="mx-auto flex min-h-[calc(100dvh-56px)] max-w-md flex-col justify-center px-4 py-4 sm:py-8">
-      <div className="overflow-hidden rounded-xl border border-white/12 bg-[#161D24] shadow-2xl">
+    <div className="relative flex min-h-[calc(100dvh-56px)] w-full flex-col items-center justify-center overflow-hidden px-4 py-4 sm:py-8">
+      <img
+        src={SCENE_ASSETS.titlePageBg}
+        alt=""
+        aria-hidden="true"
+        referrerPolicy="no-referrer"
+        className="pointer-events-none absolute inset-0 h-full w-full object-cover"
+      />
+      <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/55 via-[#0F1419]/50 to-[#0F1419]/80" />
+
+      <div className="relative z-10 w-full max-w-md overflow-hidden rounded-xl border border-white/15 bg-[#161D24]/92 shadow-2xl backdrop-blur-sm">
         {/* Atmospheric Title Hero Illustration */}
         <div className="relative h-36 sm:h-44 w-full overflow-hidden bg-[#0F1419]">
           <img
