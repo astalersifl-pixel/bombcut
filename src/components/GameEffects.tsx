@@ -255,6 +255,11 @@ export function WireCutOverlay({
                 特殊ルール発動！起爆コードが1本追加！
               </p>
             )}
+            {event.bomberRevealedName && (
+              <p className="mt-2 rounded-md border border-red-500/50 bg-red-950/80 px-2.5 py-1.5 text-xs font-bold text-red-200">
+                特殊ルール発動！ボマーは「{event.bomberRevealedName}」！
+              </p>
+            )}
             <p className="mt-3 text-[11px] text-slate-500">タップして閉じる</p>
           </motion.div>
         </motion.div>
