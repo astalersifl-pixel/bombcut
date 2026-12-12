@@ -13,6 +13,7 @@ export const CARD_ASSETS = {
 
 export const SCENE_ASSETS = {
   titleHero: '/src/assets/images/title_bomb_hero_1797085037972.jpg',
+  titlePageBg: '/src/assets/images/title_page_bg_1797085945449.jpg',
   tableBg: '/src/assets/images/table_arena_bg_1797085039385.jpg',
 } as const;
 
