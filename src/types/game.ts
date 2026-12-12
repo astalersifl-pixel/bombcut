@@ -22,6 +22,7 @@ export interface RoomSettings {
   defuseCount: number;
   detonateCount: number;
   addDetonateAtHalf: boolean;
+  revealBomberOnFirstDetonate: boolean;
 }
 
 export interface LogEntry {
@@ -49,6 +50,7 @@ export interface LastEvent {
   targetName?: string;
   wireType?: WireType;
   extraDetonateTriggered?: boolean;
+  bomberRevealedName?: string;
   summary: string;
 }
 
@@ -74,8 +76,12 @@ export interface GameStateView {
   centerHiddenIds: string[];
   cutDummyCount: number;
   consecutiveDummyCuts: number;
+  targetHandSize: number;
+  targetCenterSize: number;
   settings: RoomSettings;
   extraDetonateAdded: boolean;
+  bomberRevealed: boolean;
+  revealedBomberName: string | null;
   totalDefuseRequired: number;
   totalDetonateRequired: number;
   defuseCutCount: number;
