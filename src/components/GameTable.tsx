@@ -173,6 +173,14 @@ export function GameTable({
               <span className="text-red-400 font-bold">起爆+1追加済</span>
             </>
           )}
+          {gameState.bomberRevealed && gameState.revealedBomberName && (
+            <>
+              <span aria-hidden="true" className="text-slate-600">·</span>
+              <span className="text-red-400 font-bold">
+                ボマー判明: {gameState.revealedBomberName}
+              </span>
+            </>
+          )}
           <span aria-hidden="true" className="text-slate-600">·</span>
           <span className="text-slate-400">
             連続ダミー {gameState.consecutiveDummyCuts}/{gameState.players.length}
@@ -345,6 +353,11 @@ export function GameTable({
                         <span className="font-semibold text-slate-100 truncate">
                           {player.name}
                         </span>
+                        {gameState.bomberRevealed && player.role === 'bomber' && (
+                          <span className="text-xs font-bold text-red-400 whitespace-nowrap">
+                            ボマー
+                          </span>
+                        )}
                         {isActive && (
                           <span className="text-xs font-semibold text-amber-400 whitespace-nowrap">
                             手番中
