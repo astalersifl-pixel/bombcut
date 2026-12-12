@@ -45,7 +45,12 @@ export function RulesModal({ open, onClose }: ModalProps) {
             <ul className="list-disc pl-5 space-y-1">
               <li>各プレイヤーに <strong>5個</strong>、テーブル中央に <strong>5個（固定）</strong> の爆弾を配置します。</li>
               <li>解除コード・起爆コードの本数はロビーでホストが変更できます。</li>
-              <li><strong>特殊ルール（アリ/ナシ選択可）</strong>：解除コードが半分以上切られたとき、未公開の爆弾に起爆コードが1本追加されます（1試合に1回のみ）。</li>
+              <li><strong>特殊ルール（アリ/ナシ選択可）</strong>：
+                <ul className="list-disc pl-5 mt-1 space-y-0.5 text-slate-400">
+                  <li>解除コードが半分以上切られたとき、起爆コードを1本追加（1試合に1回のみ）。</li>
+                  <li>最初に起爆コードが切られたとき、ボマーが誰か全員に公開。</li>
+                </ul>
+              </li>
               <li>自分の手持ちの爆弾の中身は、いつでも自分だけで確認できます。</li>
             </ul>
           </section>
@@ -67,13 +72,13 @@ export function RulesModal({ open, onClose }: ModalProps) {
             <h3 className="font-semibold text-amber-300 mb-1.5">4. 切ったコードの効果</h3>
             <ul className="list-disc pl-5 space-y-1.5">
               <li>
-                <strong>ダミーコード</strong>：そのまま切断され、次のプレイヤーへ。<strong>連続で人数分（一周）ダミーコードが切られると</strong>、解除コード切断時と同じく未公開の爆弾が再シャッフルされます。
+                <strong>ダミーコード</strong>：そのまま切断され、次のプレイヤーへ。<strong>連続で人数分（一周）ダミーコードが切られると</strong>、解除コード切断時と同じ処理を行います。
               </li>
               <li>
-                <strong>解除コード</strong>：公開後、未公開の爆弾をすべてシャッフルし、<strong>中央の爆弾が5個以上残るように</strong>全員へ均等に配り直します。
+                <strong>解除コード</strong>：公開後、<strong>次の配置数をプレイヤー・中央とも1個ずつ減らして</strong>（例：5個→4個）未公開爆弾を再シャッフルします。足りない場合はダミーコードで調整します。
               </li>
               <li>
-                <strong>起爆コード</strong>：1本目の場合は公開して同様に再シャッフルして配り直します。2本目が切られた瞬間にボマーの勝利となります。
+                <strong>起爆コード</strong>：1本目の場合は公開して、<strong>個数は変えずに</strong>再シャッフルします（足りない場合はダミーで調整）。2本目が切られた瞬間にボマーの勝利となります。
               </li>
             </ul>
           </section>
