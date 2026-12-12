@@ -201,6 +201,7 @@ export default function App() {
     defuseCount?: number;
     detonateCount?: number;
     addDetonateAtHalf?: boolean;
+    revealBomberOnFirstDetonate?: boolean;
   }) => {
     socketRef.current?.emit(
       'room:update_settings',
