@@ -98,20 +98,22 @@ export function BombCard({
   };
 
   const baseBorder = selected
-    ? 'border-amber-400 ring-2 ring-amber-400/50'
+    ? 'border-amber-300 ring-2 ring-amber-400/90 animate-selected-glow'
     : meta
       ? meta.borderClass
-      : 'border-white/12';
+      : 'border-white/15';
 
   const interactiveClasses = interactive && !disabled
-    ? 'cursor-pointer hover:-translate-y-1 hover:border-amber-400/80 active:translate-y-0 transition-transform duration-150'
+    ? selected
+      ? 'cursor-pointer -translate-y-2 scale-[1.06] z-10'
+      : 'cursor-pointer hover:-translate-y-1.5 hover:scale-[1.03] hover:border-amber-400/80 hover:shadow-[0_8px_18px_rgba(0,0,0,0.45)] active:translate-y-0 active:scale-[0.98]'
     : '';
 
   const content = (
     <div
       className={`relative overflow-hidden rounded-lg border ${baseBorder} ${SIZE_CLASSES[size]} ${
         meta ? meta.bgClass : 'bg-[#161D24]'
-      } ${interactiveClasses} ${disabled && !selected ? 'opacity-65' : ''} select-none flex flex-col justify-between shadow-md`}
+      } ${interactiveClasses} ${disabled && !selected ? 'opacity-65' : ''} transition-[transform,opacity,border-color,box-shadow] duration-200 ease-out select-none flex flex-col justify-between shadow-md`}
     >
       {!imgError ? (
         <img
@@ -127,6 +129,11 @@ export function BombCard({
         </div>
       )}
 
+      {/* Subtle amber selection tint when highlighted */}
+      {selected && (
+        <div className="pointer-events-none absolute inset-0 bg-amber-400/15" />
+      )}
+
       {/* Contrast scrim for legibility */}
       <div
         className={`absolute inset-0 ${
@@ -139,7 +146,7 @@ export function BombCard({
       {/* Top row: slot index */}
       <div className="relative z-10 flex items-center justify-between px-1.5 pt-1">
         {slotNumber !== undefined ? (
-          <span className="font-mono text-[11px] font-bold tabular-nums text-slate-200 drop-shadow">
+          <span className="font-mono text-[11px] font-bold tabular-nums text-slate-100 drop-shadow">
             #{slotNumber}
           </span>
         ) : (
@@ -162,8 +169,8 @@ export function BombCard({
             <span className="truncate">{meta.label}</span>
           </div>
         ) : (
-          <div className="text-[11px] font-medium text-slate-300 truncate">
-            {actionHint || '爆弾'}
+          <div className={`text-[11px] font-semibold truncate ${selected ? 'text-amber-200' : 'text-slate-300'}`}>
+            {selected ? '選択中' : actionHint || '爆弾'}
           </div>
         )}
       </div>
@@ -185,3 +192,4 @@ export function BombCard({
 
   return content;
 }
+

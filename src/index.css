@@ -29,6 +29,28 @@
   background-size: 100% 100%, 48px 48px, 48px 48px;
 }
 
+.perspective-scene {
+  perspective: 960px;
+}
+
+.preserve-3d {
+  transform-style: preserve-3d;
+}
+
+@keyframes selected-glow {
+  0%,
+  100% {
+    box-shadow: 0 0 18px rgba(251, 191, 36, 0.45), 0 8px 20px rgba(0, 0, 0, 0.45);
+  }
+  50% {
+    box-shadow: 0 0 28px rgba(251, 191, 36, 0.78), 0 10px 24px rgba(0, 0, 0, 0.55);
+  }
+}
+
+.animate-selected-glow {
+  animation: selected-glow 1.3s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -38,3 +60,4 @@
     transition-duration: 0.01ms !important;
   }
 }
+
