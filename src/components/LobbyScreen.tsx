@@ -28,6 +28,7 @@ interface LobbyScreenProps {
     defuseCount?: number;
     detonateCount?: number;
     addDetonateAtHalf?: boolean;
+    revealBomberOnFirstDetonate?: boolean;
   }) => void;
   onKickPlayer: (targetPlayerId: string) => void;
   onSendChat: (text: string) => void;
@@ -258,6 +259,48 @@ export function LobbyScreen({
                   ) : (
                     <span className="text-xs font-bold text-amber-300 whitespace-nowrap">
                       {gameState.settings.addDetonateAtHalf ? 'アリ' : 'ナシ'}
+                    </span>
+                  )}
+                </div>
+
+                {/* Special Rule Toggle: Reveal who the bomber is when the first detonate wire is cut */}
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-red-500/20 bg-red-950/15 px-3 py-2">
+                  <div className="min-w-0">
+                    <p className="text-xs font-semibold text-red-300">
+                      特殊ルール：最初の起爆でボマー判明
+                    </p>
+                    <p className="text-[11px] text-slate-400">
+                      1本目の起爆コードが切られるとボマーが全員に公開
+                    </p>
+                  </div>
+                  {isHost ? (
+                    <div className="flex items-center gap-1 rounded-md bg-[#0F1419] p-0.5 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => onUpdateSettings({ revealBomberOnFirstDetonate: false })}
+                        className={`rounded px-3 py-1 text-xs font-semibold transition-colors whitespace-nowrap ${
+                          !gameState.settings.revealBomberOnFirstDetonate
+                            ? 'bg-slate-600 text-white'
+                            : 'text-slate-400 hover:text-white'
+                        }`}
+                      >
+                        ナシ
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onUpdateSettings({ revealBomberOnFirstDetonate: true })}
+                        className={`rounded px-3 py-1 text-xs font-semibold transition-colors whitespace-nowrap ${
+                          gameState.settings.revealBomberOnFirstDetonate
+                            ? 'bg-red-500 text-white'
+                            : 'text-slate-400 hover:text-white'
+                        }`}
+                      >
+                        アリ
+                      </button>
+                    </div>
+                  ) : (
+                    <span className="text-xs font-bold text-red-300 whitespace-nowrap">
+                      {gameState.settings.revealBomberOnFirstDetonate ? 'アリ' : 'ナシ'}
                     </span>
                   )}
                 </div>
